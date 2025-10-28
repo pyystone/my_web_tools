@@ -953,6 +953,46 @@ body {
     transform: scale(1.1);
 }
 
+.btn-copy-sample {
+    background: #28a745;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s;
+    margin-right: 3px;
+}
+
+.item-content:hover .btn-copy-sample {
+    opacity: 1;
+    visibility: visible;
+}
+
+.btn-copy-sample:hover {
+    background: #218838;
+    transform: scale(1.1);
+}
+
+.btn-undo, .btn-redo {
+    background: #6c757d;
+    color: white;
+    transition: all 0.2s;
+}
+
+.btn-undo:hover:not(:disabled), .btn-redo:hover:not(:disabled) {
+    background: #5a6268;
+}
+
+.btn-undo:disabled, .btn-redo:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
 .field-name {
     cursor: pointer;
     transition: color 0.2s;

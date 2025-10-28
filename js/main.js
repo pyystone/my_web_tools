@@ -165,7 +165,37 @@ class WebToolsApp {
             case 'cookie-manager':
                 this.initializeCookieManager();
                 break;
+            case 'json-formatter':
+                this.initializeJSONFormatter();
+                break;
         }
+    }
+
+    initializeJSONFormatter() {
+        // 重置历史记录
+        if (typeof operationHistory !== 'undefined') {
+            operationHistory = [];
+            currentHistoryIndex = -1;
+            updateUndoRedoButtons();
+        }
+
+        // 添加键盘快捷键支持
+        document.addEventListener('keydown', (e) => {
+            // 检查是否在JSON工具页面
+            if (this.currentTool === 'json-formatter') {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+                    e.preventDefault();
+                    if (typeof undoOperation !== 'undefined') {
+                        undoOperation();
+                    }
+                } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+                    e.preventDefault();
+                    if (typeof redoOperation !== 'undefined') {
+                        redoOperation();
+                    }
+                }
+            }
+        });
     }
 
     initializeCookieManager() {

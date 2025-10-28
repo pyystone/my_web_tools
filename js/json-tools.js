@@ -9,9 +9,16 @@ function formatJSON() {
     }
     
     try {
+        // 保存格式化前的状态
+        saveToHistory(input, '格式化前状态');
+        
         const parsed = JSON.parse(input);
         const formatted = JSON.stringify(parsed, null, 2);
         result.value = formatted;
+        
+        // 保存格式化后的状态
+        saveToHistory(formatted, 'JSON格式化');
+        
         analyzeJSON(parsed);
         app.showToast('JSON 格式化完成');
     } catch (error) {
@@ -97,6 +104,15 @@ function analyzeJSON(jsonObj) {
                 </button>
                 <button onclick="showFieldEditor()" class="btn-secondary btn-sm">
                     <i class="fas fa-edit"></i> 字段编辑器
+                </button>
+                <button onclick="clearDeletedFields()" class="btn-validate btn-sm">
+                    <i class="fas fa-trash-restore"></i> 清理空对象
+                </button>
+                <button onclick="undoOperation()" class="btn-undo btn-sm" disabled>
+                    <i class="fas fa-undo"></i> 撤销
+                </button>
+                <button onclick="redoOperation()" class="btn-redo btn-sm" disabled>
+                    <i class="fas fa-redo"></i> 重做
                 </button>
             </div>
         </div>
@@ -324,6 +340,9 @@ function analyzeJSONStructure(obj, path = '', depth = 0) {
                     <button class="btn-copy-path" onclick="copyFieldPath('${path}')" title="复制路径">
                         <i class="fas fa-copy"></i>
                     </button>
+                    <button class="btn-copy-sample" onclick="copyFieldSample('${path}')" title="复制样例数据">
+                        <i class="fas fa-file-code"></i>
+                    </button>
                     <button class="btn-remove-field" onclick="removeField('${path}')" title="删除此字段">×</button>
                 </div>
                 <div class="children-container">`;
@@ -373,6 +392,9 @@ function analyzeJSONStructure(obj, path = '', depth = 0) {
                         <span class="field-desc" title="${valueType.desc}">${valueType.desc}</span>
                         <button class="btn-copy-path" onclick="copyFieldPath('${currentPath}')" title="复制路径">
                             <i class="fas fa-copy"></i>
+                        </button>
+                        <button class="btn-copy-sample" onclick="copyFieldSample('${currentPath}')" title="复制样例数据">
+                            <i class="fas fa-file-code"></i>
                         </button>
                         <button class="btn-remove-field" onclick="removeField('${currentPath}')" title="删除此字段">×</button>
                     </div>`;
@@ -506,6 +528,57 @@ function getArrayElementTypes(arr) {
 function copyFieldPath(path) {
     app.copyToClipboard(path);
     app.showToast(`已复制路径: ${path}`);
+}
+
+// 复制字段样例数据
+function copyFieldSample(path) {
+    const input = document.getElementById('jsonInput').value.trim();
+    
+    if (!input) {
+        app.showToast('没有JSON数据', 'warning');
+        return;
+    }
+    
+    try {
+        const parsed = JSON.parse(input);
+        const sampleValue = getValueByPath(parsed, path);
+        
+        let sampleText;
+        if (typeof sampleValue === 'object') {
+            sampleText = JSON.stringify(sampleValue, null, 2);
+        } else {
+            sampleText = String(sampleValue);
+        }
+        
+        app.copyToClipboard(sampleText);
+        app.showToast(`已复制样例数据: ${path}`);
+    } catch (error) {
+        app.showToast(`复制样例失败: ${error.message}`, 'error');
+    }
+}
+
+// 根据路径获取值
+function getValueByPath(obj, path) {
+    const pathParts = parsePath(path);
+    let current = obj;
+    
+    for (const part of pathParts) {
+        if (current === null || current === undefined) {
+            return undefined;
+        }
+        
+        if (part.type === 'property') {
+            current = current[part.key];
+        } else if (part.type === 'array') {
+            if (Array.isArray(current) && part.index < current.length) {
+                current = current[part.index];
+            } else {
+                return undefined;
+            }
+        }
+    }
+    
+    return current;
 }
 
 // 高亮字段路径
@@ -655,6 +728,9 @@ function applyFieldSelection() {
     const input = document.getElementById('jsonInput').value.trim();
     
     try {
+        // 保存应用前的状态
+        saveToHistory(input, '字段筛选前状态');
+        
         const parsed = JSON.parse(input);
         const checkboxes = document.querySelectorAll('.field-checkbox-item input[type="checkbox"]');
         const selectedPaths = [];
@@ -666,7 +742,16 @@ function applyFieldSelection() {
         });
         
         const filteredJSON = filterJSONByPaths(parsed, selectedPaths);
-        document.getElementById('jsonResult').value = JSON.stringify(filteredJSON, null, 2);
+        const resultJSON = JSON.stringify(filteredJSON, null, 2);
+        
+        document.getElementById('jsonInput').value = resultJSON;
+        document.getElementById('jsonResult').value = resultJSON;
+        
+        // 保存应用后的状态
+        saveToHistory(resultJSON, `字段筛选: 保留了 ${selectedPaths.length} 个字段`);
+        
+        // 重新分析
+        analyzeJSON(filteredJSON);
         
         app.showToast(`已应用字段筛选，保留了 ${selectedPaths.length} 个字段`);
         hideFieldEditor();
@@ -752,6 +837,388 @@ function hideFieldEditor() {
             document.getElementById('jsonAnalysis').innerHTML = '';
         }
     }
+}
+
+// 操作历史记录
+let operationHistory = [];
+let currentHistoryIndex = -1;
+
+// 保存操作历史
+function saveToHistory(jsonString, operation) {
+    // 如果当前不在历史记录的末尾，删除后面的记录
+    if (currentHistoryIndex < operationHistory.length - 1) {
+        operationHistory = operationHistory.slice(0, currentHistoryIndex + 1);
+    }
+    
+    operationHistory.push({
+        json: jsonString,
+        operation: operation,
+        timestamp: Date.now()
+    });
+    
+    // 限制历史记录数量（最多保留20条）
+    if (operationHistory.length > 20) {
+        operationHistory = operationHistory.slice(-20);
+    }
+    
+    currentHistoryIndex = operationHistory.length - 1;
+    updateUndoRedoButtons();
+}
+
+// 删除字段功能
+function removeField(path) {
+    const input = document.getElementById('jsonInput').value.trim();
+    
+    if (!input) {
+        app.showToast('没有JSON数据', 'warning');
+        return;
+    }
+    
+    try {
+        // 保存当前状态到历史记录
+        saveToHistory(input, `删除前状态`);
+        
+        const parsed = JSON.parse(input);
+        const result = removeFieldFromJSON(parsed, path);
+        
+        // 更新输入框和结果框
+        const newJSONString = JSON.stringify(result, null, 2);
+        document.getElementById('jsonInput').value = newJSONString;
+        document.getElementById('jsonResult').value = newJSONString;
+        
+        // 保存删除后的状态
+        saveToHistory(newJSONString, `删除字段: ${path}`);
+        
+        // 重新分析
+        analyzeJSON(result);
+        
+        app.showToast(`已删除字段: ${path}`);
+    } catch (error) {
+        app.showToast(`删除字段失败: ${error.message}`, 'error');
+        console.error('删除字段错误:', error);
+    }
+}
+
+// 撤销操作
+function undoOperation() {
+    if (currentHistoryIndex > 0) {
+        currentHistoryIndex--;
+        const historyItem = operationHistory[currentHistoryIndex];
+        
+        document.getElementById('jsonInput').value = historyItem.json;
+        document.getElementById('jsonResult').value = historyItem.json;
+        
+        try {
+            const parsed = JSON.parse(historyItem.json);
+            analyzeJSON(parsed);
+        } catch (error) {
+            document.getElementById('jsonAnalysis').innerHTML = '';
+        }
+        
+        updateUndoRedoButtons();
+        app.showToast(`已撤销: ${operationHistory[currentHistoryIndex + 1]?.operation || '操作'}`);
+    }
+}
+
+// 重做操作
+function redoOperation() {
+    if (currentHistoryIndex < operationHistory.length - 1) {
+        currentHistoryIndex++;
+        const historyItem = operationHistory[currentHistoryIndex];
+        
+        document.getElementById('jsonInput').value = historyItem.json;
+        document.getElementById('jsonResult').value = historyItem.json;
+        
+        try {
+            const parsed = JSON.parse(historyItem.json);
+            analyzeJSON(parsed);
+        } catch (error) {
+            document.getElementById('jsonAnalysis').innerHTML = '';
+        }
+        
+        updateUndoRedoButtons();
+        app.showToast(`已重做: ${historyItem.operation}`);
+    }
+}
+
+// 更新撤销重做按钮状态
+function updateUndoRedoButtons() {
+    const undoBtn = document.querySelector('.btn-undo');
+    const redoBtn = document.querySelector('.btn-redo');
+    
+    if (undoBtn) {
+        undoBtn.disabled = currentHistoryIndex <= 0;
+        undoBtn.style.opacity = undoBtn.disabled ? '0.5' : '1';
+    }
+    
+    if (redoBtn) {
+        redoBtn.disabled = currentHistoryIndex >= operationHistory.length - 1;
+        redoBtn.style.opacity = redoBtn.disabled ? '0.5' : '1';
+    }
+}
+
+// 从JSON对象中删除指定路径的字段
+function removeFieldFromJSON(obj, path) {
+    // 深拷贝对象，避免修改原始数据
+    const result = JSON.parse(JSON.stringify(obj));
+    
+    // 解析路径
+    const pathParts = parsePath(path);
+    
+    if (pathParts.length === 0) return result;
+    
+    // 找到父级对象和要删除的键名
+    let current = result;
+    const lastKey = pathParts[pathParts.length - 1];
+    
+    // 遍历到父级对象
+    for (let i = 0; i < pathParts.length - 1; i++) {
+        const part = pathParts[i];
+        
+        if (part.type === 'property') {
+            current = current[part.key];
+        } else if (part.type === 'array') {
+            current = current[part.index];
+        }
+        
+        if (current === undefined || current === null) {
+            throw new Error(`路径不存在: ${path}`);
+        }
+    }
+    
+    // 删除字段
+    if (lastKey.type === 'property') {
+        if (typeof current === 'object' && current !== null && !Array.isArray(current)) {
+            delete current[lastKey.key];
+        } else {
+            throw new Error(`无法从非对象删除属性: ${path}`);
+        }
+    } else if (lastKey.type === 'array') {
+        if (Array.isArray(current)) {
+            current.splice(lastKey.index, 1);
+        } else {
+            throw new Error(`无法从非数组删除元素: ${path}`);
+        }
+    }
+    
+    return result;
+}
+
+// 解析路径字符串
+function parsePath(path) {
+    console.log('解析路径:', path);
+    const parts = [];
+    
+    // 处理空路径
+    if (!path || path.trim() === '') {
+        return parts;
+    }
+    
+    // 分割路径，但要保持数组索引完整
+    const pathSegments = [];
+    let current = '';
+    let inBracket = false;
+    
+    for (let i = 0; i < path.length; i++) {
+        const char = path[i];
+        
+        if (char === '[') {
+            inBracket = true;
+            current += char;
+        } else if (char === ']') {
+            inBracket = false;
+            current += char;
+        } else if (char === '.' && !inBracket) {
+            if (current) {
+                pathSegments.push(current);
+                current = '';
+            }
+        } else {
+            current += char;
+        }
+    }
+    
+    if (current) {
+        pathSegments.push(current);
+    }
+    
+    console.log('路径段:', pathSegments);
+    
+    pathSegments.forEach(segment => {
+        // 处理数组索引，如 "users[0]" 或 "[0]"
+        const arrayMatch = segment.match(/^(.*)?\[(\d+)\]$/);
+        
+        if (arrayMatch) {
+            const [, propertyName, indexStr] = arrayMatch;
+            
+            // 如果有属性名，先添加属性
+            if (propertyName && propertyName.trim()) {
+                parts.push({ type: 'property', key: propertyName.trim() });
+            }
+            
+            // 添加数组索引
+            parts.push({ type: 'array', index: parseInt(indexStr) });
+        } else if (segment && segment.trim()) {
+            // 普通属性
+            parts.push({ type: 'property', key: segment.trim() });
+        }
+    });
+    
+    console.log('解析结果:', parts);
+    return parts;
+}
+
+// 批量删除字段
+function removeMultipleFields(paths) {
+    const input = document.getElementById('jsonInput').value.trim();
+    
+    if (!input) {
+        app.showToast('没有JSON数据', 'warning');
+        return;
+    }
+    
+    try {
+        let parsed = JSON.parse(input);
+        
+        // 按路径深度排序，深的路径先删除，避免路径变化
+        const sortedPaths = paths.sort((a, b) => {
+            const aDepth = (a.match(/\./g) || []).length + (a.match(/\[/g) || []).length;
+            const bDepth = (b.match(/\./g) || []).length + (b.match(/\[/g) || []).length;
+            return bDepth - aDepth;
+        });
+        
+        // 依次删除字段
+        sortedPaths.forEach(path => {
+            try {
+                parsed = removeFieldFromJSON(parsed, path);
+            } catch (error) {
+                console.warn(`删除字段 ${path} 失败:`, error.message);
+            }
+        });
+        
+        // 更新界面
+        const newJSONString = JSON.stringify(parsed, null, 2);
+        document.getElementById('jsonInput').value = newJSONString;
+        document.getElementById('jsonResult').value = newJSONString;
+        
+        // 重新分析
+        analyzeJSON(parsed);
+        
+        app.showToast(`已删除 ${sortedPaths.length} 个字段`);
+    } catch (error) {
+        app.showToast(`批量删除失败: ${error.message}`, 'error');
+    }
+}
+
+// 清理空对象和空数组
+function clearDeletedFields() {
+    const input = document.getElementById('jsonInput').value.trim();
+    
+    if (!input) {
+        app.showToast('没有JSON数据', 'warning');
+        return;
+    }
+    
+    try {
+        // 保存清理前的状态
+        saveToHistory(input, '清理前状态');
+        
+        const parsed = JSON.parse(input);
+        const cleaned = cleanEmptyFields(parsed);
+        
+        const newJSONString = JSON.stringify(cleaned, null, 2);
+        document.getElementById('jsonInput').value = newJSONString;
+        document.getElementById('jsonResult').value = newJSONString;
+        
+        // 保存清理后的状态
+        saveToHistory(newJSONString, '清理空对象和空数组');
+        
+        analyzeJSON(cleaned);
+        app.showToast('已清理空对象和空数组');
+    } catch (error) {
+        app.showToast(`清理失败: ${error.message}`, 'error');
+    }
+}
+
+// 递归清理空对象和空数组
+function cleanEmptyFields(obj) {
+    if (Array.isArray(obj)) {
+        // 处理数组：递归清理每个元素，然后过滤掉空值
+        const cleaned = obj
+            .map(item => cleanEmptyFields(item))
+            .filter(item => {
+                if (item === null || item === undefined) return false;
+                if (typeof item === 'object') {
+                    if (Array.isArray(item)) return item.length > 0;
+                    return Object.keys(item).length > 0;
+                }
+                return true;
+            });
+        
+        return cleaned;
+    } else if (typeof obj === 'object' && obj !== null) {
+        // 处理对象：递归清理每个属性，然后删除空值属性
+        const cleaned = {};
+        
+        Object.keys(obj).forEach(key => {
+            const cleanedValue = cleanEmptyFields(obj[key]);
+            
+            // 保留非空值
+            if (cleanedValue !== null && cleanedValue !== undefined) {
+                if (typeof cleanedValue === 'object') {
+                    if (Array.isArray(cleanedValue)) {
+                        if (cleanedValue.length > 0) {
+                            cleaned[key] = cleanedValue;
+                        }
+                    } else {
+                        if (Object.keys(cleanedValue).length > 0) {
+                            cleaned[key] = cleanedValue;
+                        }
+                    }
+                } else {
+                    cleaned[key] = cleanedValue;
+                }
+            }
+        });
+        
+        return cleaned;
+    } else {
+        // 基础类型直接返回
+        return obj;
+    }
+}
+
+// 获取字段统计信息
+function getFieldStats() {
+    const input = document.getElementById('jsonInput').value.trim();
+    
+    if (!input) {
+        return { total: 0, objects: 0, arrays: 0, primitives: 0 };
+    }
+    
+    try {
+        const parsed = JSON.parse(input);
+        return calculateFieldStats(parsed);
+    } catch (error) {
+        return { total: 0, objects: 0, arrays: 0, primitives: 0 };
+    }
+}
+
+function calculateFieldStats(obj, stats = { total: 0, objects: 0, arrays: 0, primitives: 0 }) {
+    if (Array.isArray(obj)) {
+        stats.arrays++;
+        stats.total++;
+        obj.forEach(item => calculateFieldStats(item, stats));
+    } else if (typeof obj === 'object' && obj !== null) {
+        stats.objects++;
+        stats.total++;
+        Object.values(obj).forEach(value => calculateFieldStats(value, stats));
+    } else {
+        stats.primitives++;
+        stats.total++;
+    }
+    
+    return stats;
 }
 
 // 示例 JSON 数据
