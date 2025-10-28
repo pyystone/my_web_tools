@@ -60,6 +60,7 @@ function validateJSON() {
         const parsed = JSON.parse(input);
         result.value = 'JSON 格式验证通过 ✓\n\n' + JSON.stringify(parsed, null, 2);
         analyzeJSON(parsed);
+        updateUndoRedoButtons(); // 更新按钮状态
         app.showToast('JSON 验证通过', 'success');
     } catch (error) {
         const errorInfo = getDetailedJSONError(input, error);
@@ -151,6 +152,9 @@ function analyzeJSON(jsonObj) {
             <div class="tree-container">${structure}</div>
         </div>
     `;
+    
+    // 更新撤销重做按钮状态
+    updateUndoRedoButtons();
 }
 
 function getJSONStats(obj, depth = 0) {
@@ -544,14 +548,29 @@ function copyFieldSample(path) {
         const sampleValue = getValueByPath(parsed, path);
         
         let sampleText;
-        if (typeof sampleValue === 'object') {
+        if (Array.isArray(sampleValue)) {
+            // 对于数组，只复制第一个元素
+            if (sampleValue.length > 0) {
+                const firstItem = sampleValue[0];
+                if (typeof firstItem === 'object') {
+                    sampleText = JSON.stringify(firstItem, null, 2);
+                } else {
+                    sampleText = String(firstItem);
+                }
+            } else {
+                sampleText = '[]'; // 空数组
+            }
+        } else if (typeof sampleValue === 'object' && sampleValue !== null) {
             sampleText = JSON.stringify(sampleValue, null, 2);
         } else {
             sampleText = String(sampleValue);
         }
         
         app.copyToClipboard(sampleText);
-        app.showToast(`已复制样例数据: ${path}`);
+        const copyMessage = Array.isArray(sampleValue) ? 
+            `已复制数组样例项: ${path}[0]` : 
+            `已复制样例数据: ${path}`;
+        app.showToast(copyMessage);
     } catch (error) {
         app.showToast(`复制样例失败: ${error.message}`, 'error');
     }
