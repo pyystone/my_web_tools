@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON分析功能测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .json-sample {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            border: 1px solid #e9ecef;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .feature-list {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .feature-list li {
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .feature-list li:before {
+            content: "✅ ";
+            color: #28a745;
+            font-weight: bold;
+        }
+        .demo-button {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 10px 10px 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 JSON分析功能测试</h1>
+    
+    <div class="test-section">
+        <h2>✨ 新功能特性</h2>
+        <ul class="feature-list">
+            <li><strong>树形结构展示</strong> - 清晰的层级关系，支持展开/收起</li>
+            <li><strong>Tab缩进递进</strong> - 每级嵌套增加20px缩进，便于层级识别</li>
+            <li><strong>数组智能分析</strong> - 只显示第一个元素结构，避免冗余</li>
+            <li><strong>字段路径复制</strong> - 点击字段名或复制按钮可复制JSON路径</li>
+            <li><strong>类型详细分析</strong> - 显示数据类型、长度、内容预览</li>
+            <li><strong>高亮定位</strong> - 复制路径时自动高亮对应字段</li>
+            <li><strong>字段编辑器</strong> - 选择性保留需要的字段</li>
+            <li><strong>结构简化</strong> - 生成去除冗余的简化JSON结构</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>📋 测试用JSON数据</h2>
+        <p>复制下面的JSON数据到工具中测试：</p>
+        
+        <h3>简单嵌套结构</h3>
+        <div class="json-sample">{
+  "user": {
+    "id": 12345,
+    "name": "张三",
+    "email": "zhangsan@example.com",
+    "profile": {
+      "avatar": "https://example.com/avatar.jpg",
+      "bio": "这是一个很长的个人简介，用来测试文本截断功能...",
+      "settings": {
+        "theme": "dark",
+        "notifications": true,
+        "privacy": {
+          "showEmail": false,
+          "showPhone": true
+        }
+      }
+    },
+    "friends": [
+      {
+        "id": 1001,
+        "name": "李四",
+        "status": "online"
+      },
+      {
+        "id": 1002,
+        "name": "王五",
+        "status": "offline"
+      }
+    ],
+    "tags": ["开发者", "技术爱好者", "摄影"],
+    "metrics": {
+      "loginCount": 150,
+      "lastLogin": "2024-10-28T10:30:00Z",
+      "score": 98.5
+    }
+  }
+}</div>
+
+        <h3>复杂数组结构</h3>
+        <div class="json-sample">{
+  "products": [
+    {
+      "id": "p001",
+      "name": "笔记本电脑",
+      "price": 5999.99,
+      "specs": {
+        "cpu": "Intel i7",
+        "memory": "16GB",
+        "storage": ["512GB SSD", "1TB HDD"]
+      },
+      "reviews": [
+        {
+          "user": "用户A",
+          "rating": 5,
+          "comment": "非常好用",
+          "helpful": 15
+        }
+      ],
+      "variants": [
+        {"color": "银色", "stock": 10},
+        {"color": "黑色", "stock": 5}
+      ]
+    }
+  ],
+  "categories": ["电脑", "数码", "办公"],
+  "metadata": {
+    "total": 1,
+    "page": 1,
+    "hasMore": false,
+    "filters": {
+      "priceRange": [1000, 10000],
+      "brands": ["联想", "戴尔", "华硕"],
+      "features": null
+    }
+  }
+}</div>
+    </div>
+
+    <div class="test-section">
+        <h2>🎯 功能测试指南</h2>
+        <ol>
+            <li><strong>结构分析测试</strong>
+                <ul>
+                    <li>粘贴JSON数据并点击"验证"</li>
+                    <li>观察树形结构的层级缩进</li>
+                    <li>测试展开/收起功能</li>
+                </ul>
+            </li>
+            <li><strong>路径复制测试</strong>
+                <ul>
+                    <li>点击任意字段名</li>
+                    <li>观察是否正确复制路径</li>
+                    <li>测试嵌套对象和数组的路径</li>
+                </ul>
+            </li>
+            <li><strong>字段编辑测试</strong>
+                <ul>
+                    <li>点击"字段编辑器"按钮</li>
+                    <li>取消选择不需要的字段</li>
+                    <li>点击"应用选择"查看结果</li>
+                </ul>
+            </li>
+            <li><strong>结构简化测试</strong>
+                <ul>
+                    <li>点击"生成简化结构"</li>
+                    <li>观察数组是否只保留第一个元素</li>
+                    <li>检查嵌套结构是否完整</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <div class="test-section">
+        <h2>🚀 开始测试</h2>
+        <p>点击下面的按钮开始测试JSON分析功能：</p>
+        <a href="index.html" class="demo-button">🔍 打开JSON工具</a>
+        <p style="margin-top: 15px; color: #666; font-size: 14px;">
+            💡 提示：建议在不同的浏览器和设备上测试，确保兼容性
+        </p>
+    </div>
+
+    <div class="test-section">
+        <h2>🐛 已知问题与优化</h2>
+        <ul>
+            <li>✅ 层级缩进效果完成</li>
+            <li>✅ 展开收起动画效果</li>
+            <li>✅ 路径复制功能完成</li>
+            <li>✅ 字段类型详细展示</li>
+            <li>⏳ 大型JSON性能优化（计划中）</li>
+            <li>⏳ 支持更多数据格式（计划中）</li>
+        </ul>
+    </div>
+</body>
+</html>
